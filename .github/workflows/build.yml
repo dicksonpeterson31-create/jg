@@ -1,0 +1,311 @@
+name: Build PoolAim APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Scaffold project
+        run: |
+          mkdir -p app/src/main/java/com/venice/poolaim
+          mkdir -p app/src/main/res/layout
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/mipmap-anydpi-v26
+
+          cat > settings.gradle.kts <<'GRADLE_EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "PoolAim"
+          include(":app")
+          GRADLE_EOF
+
+          cat > build.gradle.kts <<'GRADLE_EOF'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          GRADLE_EOF
+
+          cat > gradle.properties <<'GRADLE_EOF'
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          GRADLE_EOF
+
+          cat > app/build.gradle.kts <<'GRADLE_EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.venice.poolaim"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.venice.poolaim"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              buildTypes {
+                  release {
+                      isMinifyEnabled = false
+                      signingConfig = signingConfigs.getByName("debug")
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = "17" }
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.appcompat:appcompat:1.7.0")
+          }
+          GRADLE_EOF
+
+          cat > app/proguard-rules.pro <<'GRADLE_EOF'
+          # default rules
+          GRADLE_EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'XML_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
+                  android:label="@string/app_name"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.PoolAim">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:screenOrientation="unspecified">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <service
+                      android:name=".OverlayService"
+                      android:exported="false"
+                      android:foregroundServiceType="specialUse">
+                      <property
+                          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                          android:value="Floating aiming guideline overlay drawn over pool games" />
+                  </service>
+
+              </application>
+          </manifest>
+          XML_EOF
+
+          cat > app/src/main/res/values/strings.xml <<'XML_EOF'
+          <resources>
+              <string name="app_name">Pool Aim</string>
+          </resources>
+          XML_EOF
+
+          cat > app/src/main/res/values/colors.xml <<'XML_EOF'
+          <resources>
+              <color name="bg">#FF0E1418</color>
+              <color name="accent">#FF35C7E8</color>
+              <color name="text">#FFEAF4F8</color>
+          </resources>
+          XML_EOF
+
+          cat > app/src/main/res/values/themes.xml <<'XML_EOF'
+          <resources xmlns:tools="http://schemas.android.com/tools">
+              <style name="Theme.PoolAim" parent="Theme.AppCompat.DayNight.NoActionBar">
+                  <item name="colorPrimary">@color/accent</item>
+                  <item name="colorAccent">@color/accent</item>
+                  <item name="android:windowBackground">@color/bg</item>
+                  <item name="android:statusBarColor">@color/bg</item>
+                  <item name="android:navigationBarColor">@color/bg</item>
+                  <item name="android:windowLightStatusBar">false</item>
+                  <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+              </style>
+          </resources>
+          XML_EOF
+
+          cat > app/src/main/res/drawable/ic_launcher_foreground.xml <<'XML_EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:fillColor="#35C7E8"
+                  android:pathData="M54,30 m-11,0 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0" />
+              <path
+                  android:strokeColor="#EAF4F8"
+                  android:strokeWidth="3"
+                  android:strokeLineCap="round"
+                  android:pathData="M54,44 L54,80" />
+              <path
+                  android:fillColor="#EAF4F8"
+                  android:pathData="M54,80 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" />
+          </vector>
+          XML_EOF
+
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'XML_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/bg" />
+              <foreground android:drawable="@drawable/ic_launcher_foreground" />
+          </adaptive-icon>
+          XML_EOF
+
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml <<'XML_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/bg" />
+              <foreground android:drawable="@drawable/ic_launcher_foreground" />
+          </adaptive-icon>
+          XML_EOF
+
+          cat > app/src/main/res/layout/activity_main.xml <<'XML_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/root"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:background="@color/bg"
+              android:fillViewport="true">
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:orientation="vertical">
+
+                  <TextView
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:text="Pool Aim"
+                      android:textColor="@color/text"
+                      android:textSize="30sp"
+                      android:textStyle="bold" />
+
+                  <TextView
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="6dp"
+                      android:layout_marginBottom="22dp"
+                      android:text="Manual aiming overlay. No memory reading, no mods."
+                      android:textColor="#99EAF4F8"
+                      android:textSize="14sp" />
+
+                  <Button
+                      android:id="@+id/btnOverlay"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:text="1. Grant overlay permission" />
+
+                  <Button
+                      android:id="@+id/btnNotif"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="8dp"
+                      android:text="2. Allow notifications (optional)" />
+
+                  <Button
+                      android:id="@+id/btnStart"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="8dp"
+                      android:enabled="false"
+                      android:text="3. Start overlay" />
+
+                  <TextView
+                      android:id="@+id/hint"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="18dp"
+                      android:textColor="#99EAF4F8"
+                      android:textSize="13sp" />
+
+                  <TextView
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="26dp"
+                      android:lineSpacingExtra="4dp"
+                      android:text="How to use&#10;&#10;1. Start the overlay, then open the game.&#10;2. Tap the bubble to unlock the handles.&#10;3. Drag the white ring onto the cue ball, the yellow ring onto the ball you want to pot.&#10;4. Match the ball-size slider to the real ball on screen.&#10;5. The cyan line is your stroke. Green is the object ball and its cushion bounces. Dashed amber is where the cue ball goes after contact.&#10;6. Fine-tune with the cut-angle slider for thin cuts.&#10;7. Tap the bubble again to lock, so your touches go to the game."
+                      android:textColor="#80EAF4F8"
+                      android:textSize="12sp" />
+              </LinearLayout>
+          </ScrollView>
+          XML_EOF
+
+          echo "scaffold done"
+          find . -type f -not -path "./.git/*" | sort
+
+      - name: Build release APK
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Stage APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/PoolAim.apk
+          sha256sum dist/PoolAim.apk | tee dist/PoolAim.apk.sha256
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PoolAim-apk
+          path: dist/PoolAim.apk
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: PoolAim build ${{ github.run_number }}
+          body: |
+            Signed with the debug key, directly installable.
+            Verify: `sha256sum PoolAim.apk` against the .sha256 asset.
+          files: |
+            dist/PoolAim.apk
+            dist/PoolAim.apk.sha256
